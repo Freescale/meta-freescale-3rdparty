@@ -19,10 +19,6 @@ DEPENDS += "bc-native lzop-native"
 
 LINUX_VERSION = "4.14.78"
 
-# linux-imx.inc leaves LOCALVERSION to the recipe. Keep the empty local
-# version this kernel has always had.
-LOCALVERSION = ""
-
 SRCBRANCH = "imx_4.14.78_1.0.0_ga_var01"
 SRC_URI = "\
     git://github.com/varigit/linux-imx.git;protocol=https;branch=${SRCBRANCH} \
