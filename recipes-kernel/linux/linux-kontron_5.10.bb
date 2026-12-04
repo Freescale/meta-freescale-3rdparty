@@ -25,7 +25,7 @@ SRC_URI = "git://git.kontron-electronics.de/linux/linux.git;protocol=https;branc
            file://0004-gcc-plugins-Always-define-CONST_CAST_GIMPLE-and-CONS.patch \
            file://0005-extract-cert-use-pkcs11-provider-for-OPENSSL-MAJOR-3.patch \
            "
-LOCALVERSION = "-ktn"
+KERNEL_LOCALVERSION = "-ktn"
 
 # PV is defined in the base in linux-imx.inc file and uses the LINUX_VERSION definition
 # required by kernel-yocto.bbclass.

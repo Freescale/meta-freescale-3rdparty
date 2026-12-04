@@ -18,7 +18,7 @@ LINUX_VERSION = "6.1.22"
 SRC_URI = "git://github.com/boundarydevices/linux.git;branch=${SRCBRANCH};protocol=https \
 "
 
-LOCALVERSION = "+yocto"
+KERNEL_LOCALVERSION = "+yocto"
 SRCBRANCH = "boundary-imx_6.1.y"
 SRCREV = "7c4b671ae8f297f32543f1c0fb2dd08ce3d1bd7b"
 COMPATIBLE_MACHINE = "(nitrogen6x|nitrogen6x-lite|nitrogen6sx|nitrogen7|nitrogen8m|nitrogen8mm|nitrogen8mn|nitrogen8mp)"
