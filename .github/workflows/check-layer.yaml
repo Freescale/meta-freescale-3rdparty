@@ -9,10 +9,7 @@ on:
     branches:
       - master
       - wrynose
-      - whinlatter
-      - walnascar
       - scarthgap
-  merge_group:
   workflow_dispatch:
     inputs:
       base:
@@ -43,27 +40,31 @@ jobs:
     timeout-minutes: 30
     outputs:
       shards: ${{ steps.select.outputs.shards }}
-      base: ${{ steps.base.outputs.base }}
       oe: ${{ steps.release.outputs.oe }}
       bitbake: ${{ steps.release.outputs.bitbake }}
+      tool: ${{ steps.release.outputs.tool }}
       freescale: ${{ steps.key.outputs.freescale }}
     steps:
       # The release the change targets; any other branch checks against master.
+      # A release's yocto-check-layer has no --run-tests, so the check jobs
+      # run master's at "tool", the commit adding the last of it.
       - name: Choose the release
         id: release
         env:
-          BRANCH: ${{ github.base_ref || github.event.merge_group.base_ref || github.ref_name }}
+          BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
           oe=${BRANCH#refs/heads/}
+          tool=530be0c29e906a312a61322e73e20309731c4569
           case "$oe" in
-            wrynose)    bitbake=2.18 ;;
-            whinlatter) bitbake=2.16 ;;
-            walnascar)  bitbake=2.12 ;;
-            scarthgap)  bitbake=2.8 ;;
-            *)          oe=master bitbake=master ;;
+            wrynose)   bitbake=2.18 ;;
+            scarthgap) bitbake=2.8 ;;
+            *)         oe=master bitbake=master tool= ;;
           esac
-          echo "oe=$oe" >> "$GITHUB_OUTPUT"
-          echo "bitbake=$bitbake" >> "$GITHUB_OUTPUT"
+          {
+            echo "oe=$oe"
+            echo "bitbake=$bitbake"
+            echo "tool=$tool"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
@@ -85,29 +86,26 @@ jobs:
           repository: openembedded/bitbake
           ref: ${{ steps.release.outputs.bitbake }}
           path: bitbake
-
-      - name: Install host tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-              chrpath cpio diffstat file gawk lz4 zstd
-          # BitBake isolates tasks in user namespaces, which Ubuntu 24.04
-          # restricts by default.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: ./meta-freescale/.github/actions/check-layer-host
 
       - name: Choose the base
         id: base
         env:
+          EVENT: ${{ github.event_name }}
           INPUT_BASE: ${{ inputs.base }}
         run: |
-          case "${{ github.event_name }}" in
-            pull_request) base=${{ github.event.pull_request.base.sha }} ;;
-            merge_group)  base=${{ github.event.merge_group.base_sha }} ;;
-            *)            base=$INPUT_BASE ;;
-          esac
+          # A pull request checks out its merge commit, whose first parent is
+          # the base it was built on; the event's base.sha can be older.
+          if [ "$EVENT" = pull_request ]; then
+            base=$(git -C meta-freescale-3rdparty rev-parse HEAD^1)
+          else
+            base=$INPUT_BASE
+          fi
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
-      # meta-freescale and OE-core includes assemble MACHINEOVERRIDES too.
+      # The table changes with the machine configurations, OE-core and
+      # meta-freescale, whose includes the machines use and which has the
+      # selector. The check jobs use the meta-freescale the table was made from.
       - name: Key the machine table
         id: key
         run: |
@@ -147,7 +145,7 @@ jobs:
           affected "$@" --explain 2> "$GITHUB_WORKSPACE"/explain.txt > /dev/null
           # The common tests ignore --machines: run them once.
           shards=$(affected "$@" --format shards | jq -c 'if length > 0
-            then [{name: "common", machines: "", tests: "common"}] + map(. + {tests: "bsp"})
+            then [{name: "common", machines: "", tests: "common distro"}] + map(. + {tests: "bsp"})
             else . end')
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           {
@@ -166,10 +164,6 @@ jobs:
             cat "$GITHUB_WORKSPACE"/explain.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: machine-table
-          path: machines.tsv
 
   # Without --machines a BSP layer silently skips its machine tests.
   check-layer:
@@ -201,13 +195,20 @@ jobs:
           repository: openembedded/bitbake
           ref: ${{ needs.select.outputs.bitbake }}
           path: bitbake
-
-      - name: Install host tools
+      - uses: actions/checkout@v4
+        if: needs.select.outputs.tool != ''
+        with:
+          repository: openembedded/openembedded-core
+          ref: ${{ needs.select.outputs.tool }}
+          path: check-layer-tool
+          sparse-checkout: scripts/lib/checklayer
+      - name: Use master's yocto-check-layer
+        if: needs.select.outputs.tool != ''
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-              chrpath cpio diffstat file gawk lz4 zstd
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          cp check-layer-tool/scripts/yocto-check-layer openembedded-core/scripts/
+          rm -r openembedded-core/scripts/lib/checklayer
+          cp -r check-layer-tool/scripts/lib/checklayer openembedded-core/scripts/lib/
+      - uses: ./meta-freescale/.github/actions/check-layer-host
 
       - name: Run yocto-check-layer
         env:
@@ -216,11 +217,10 @@ jobs:
         run: |
           . openembedded-core/oe-init-build-env build > /dev/null
           set -o pipefail
+          # --run-tests takes several names, so the layer goes first.
           # shellcheck disable=SC2086
-          "$FREESCALE"/contrib/check-layer/check-layer.py --tests "$TESTS" \
-              "$LAYER" --no-auto-dependency --dependency "$FREESCALE" \
-              ${MACHINES:+--machines $MACHINES} \
-              2>&1 | tee "$GITHUB_WORKSPACE"/check-layer.log
+          yocto-check-layer "$LAYER" --run-tests $TESTS --no-auto-dependency \
+              --dependency "$FREESCALE" ${MACHINES:+--machines $MACHINES} 2>&1 | tee "$GITHUB_WORKSPACE"/check-layer.log
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -236,37 +236,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - if: needs.check-layer.result == 'failure'
-        uses: actions/checkout@v4
-        with:
-          path: meta-freescale-3rdparty
-          fetch-depth: 0
-      - if: needs.check-layer.result == 'failure'
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ env.FREESCALE_REPO }}
-          ref: ${{ needs.select.outputs.freescale }}
-          path: meta-freescale
-      - if: needs.check-layer.result == 'failure'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: check-layer-*
-          path: logs
-      - if: needs.check-layer.result == 'failure'
-        uses: actions/download-artifact@v4
-        with:
-          name: machine-table
-      - name: Point the failures at the change
-        if: needs.check-layer.result == 'failure'
-        # Only a report: the result below decides.
-        continue-on-error: true
-        working-directory: meta-freescale-3rdparty
-        env:
-          BASE: ${{ needs.select.outputs.base }}
-        run: |
-          "$FREESCALE"/contrib/check-layer/affected-machines.py --layer "$LAYER" annotate \
-              --table "$GITHUB_WORKSPACE"/machines.tsv ${BASE:+--base "$BASE"} \
-              --summary "$GITHUB_STEP_SUMMARY" "$GITHUB_WORKSPACE"/logs/*/check-layer.log
       - name: Check the results
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
