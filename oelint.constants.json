@@ -3,7 +3,6 @@
     "oelint-require-file-ignore": [
         "recipes-bsp/u-boot/u-boot.inc",
         "recipes-kernel/linux/linux-imx.inc",
-        "recipes-kernel/linux/linux-qoriq.inc",
         "recipes-bsp/u-boot/u-boot-boundary-common_${PV}.inc"
     ],
     "functions": {
@@ -15,8 +14,6 @@
         "known": [
             "BOOT_TOOLS",
             "KBUILD_DEFCONFIG",
-            "LE_UBOOT_FOR_ARMBE_TARGET",
-            "MC_FLAVOUR",
             "UBOOT_INITIAL_ENV",
             "UUU_BOOTLOADER"
         ]
@@ -26,12 +23,6 @@
             "use-mainline-bsp"
         ],
         "machines": [
-            "ls1012a",
-            "ls1012afrwy",
-            "ls1043a",
-            "ls1046a",
-            "ls1088ardb-pb",
-            "lx2160a",
             "mx8m-generic-bsp",
             "mx8mm-nxp-bsp",
             "mx8mn-nxp-bsp",

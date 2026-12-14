@@ -12,7 +12,7 @@ components.
   nitrogen8m, nitrogen8mm, nitrogen8mn, nitrogen8mp
 - **Kontron:** imx6ul-kontron
 - **Olimex:** imx233-olinuxino-{maxi,micro,mini,nano}, olimex-imx8mp-evb
-- **SolidRun:** cubox-i, lx2160acex7
+- **SolidRun:** cubox-i
 - **TechNexion:** imx6qdl-pico, imx6ul-pico, imx7d-pico
 - **Variscite:** imx6qdl-variscite-som
 - **Others:** imx6dl-riotboard, imx6sl-warp, imx7s-warp, wandboard
