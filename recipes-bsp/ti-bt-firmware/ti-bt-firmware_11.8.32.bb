@@ -14,8 +14,8 @@ SRCREV = "5f73abe7c03631bb2596af27e41a94abcc70b009"
 inherit allarch
 
 # The Makefile has only an install target, which copies every init script
-do_configure[noexec] = "1"
-do_compile[noexec] = "1"
+do_configure[noexec] = True
+do_compile[noexec] = True
 
 do_install() {
     install -Dm 0644 ${S}/initscripts/TIInit_11.8.32.bts \

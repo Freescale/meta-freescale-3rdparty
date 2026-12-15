@@ -23,7 +23,7 @@ do_mkimage () {
 
 addtask mkimage after do_compile before do_install
 
-do_compile[noexec] = "1"
+do_compile[noexec] = True
 
 do_install () {
     install -D -m 644 ${S}/boot.scr ${D}/boot.scr

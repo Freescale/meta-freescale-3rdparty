@@ -38,10 +38,10 @@ EXTRA_OEMAKE += "\
 "
 
 # Let the Makefile handle setting up the CFLAGS and LDFLAGS as it is a standalone application
-CFLAGS[unexport] = "1"
-LDFLAGS[unexport] = "1"
-AS[unexport] = "1"
-LD[unexport] = "1"
+CFLAGS[unexport] = True
+LDFLAGS[unexport] = True
+AS[unexport] = True
+LD[unexport] = True
 
 BUILD_OPTEE = "${@bb.utils.contains('MACHINE_FEATURES', 'optee', 'true', 'false', d)}"
 
@@ -55,7 +55,7 @@ do_compile() {
     fi
 }
 
-do_install[noexec] = "1"
+do_install[noexec] = True
 
 do_deploy() {
     install -Dm 0644 ${S}/build/${ATF_PLATFORM}/release/bl31.bin ${DEPLOYDIR}/bl31-${ATF_PLATFORM}.bin
